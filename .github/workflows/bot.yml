@@ -1,0 +1,53 @@
+name: Embassy news bot
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"     # кожні 5 хвилин (GitHub може запускати з запізненням)
+  workflow_dispatch:           # кнопка "Run workflow" для ручного запуску
+
+permissions:
+  contents: write              # щоб закомітити оновлений sent_posts.json
+
+concurrency:
+  group: embassy-news-bot      # два запуски ніколи не йдуть одночасно
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Check for new posts
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          RSS_URL: ${{ secrets.RSS_URL }}
+        run: python bot.py
+
+      - name: Save sent_posts.json
+        if: always()           # зберігаємо навіть якщо попередній крок упав
+        run: |
+          [ -f sent_posts.json ] || exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add sent_posts.json
+          if git diff --cached --quiet; then
+            echo "Змін немає."
+            exit 0
+          fi
+          git commit -m "Update sent_posts.json [skip ci]"
+          for i in 1 2 3; do
+            git pull --rebase && git push && exit 0
+            sleep 5
+          done
+          exit 1
