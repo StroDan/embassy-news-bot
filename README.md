@@ -1,144 +1,147 @@
-# Бот новин Посольства України в США
+# Embassy of Ukraine in the USA — News Bot
 
-Telegram-бот, який кожні 5 хвилин перевіряє нові публікації
-[Посольства України в США](https://usa.mfa.gov.ua/timeline?type=posts) і пересилає їх вам у Telegram:
-текст, фото (якщо є) і посилання на оригінал.
+A Telegram bot that checks for new posts from the
+[Embassy of Ukraine in the USA](https://usa.mfa.gov.ua/timeline?type=posts) every 5 minutes and forwards them
+to you on Telegram: the text, the photo (if there is one) and a link to the original.
 
-Працює безкоштовно на GitHub Actions — комп'ютер тримати увімкненим не потрібно.
+It runs for free on GitHub Actions, so you don't need to keep your computer on.
 
-## Як це влаштовано
+## How it works
 
-| Файл | Що робить |
+| File | What it does |
 |---|---|
-| `bot.py` | Сам бот: знаходить нові пости й надсилає їх у Telegram |
-| `requirements.txt` | Бібліотеки Python, потрібні боту (`requests`, `beautifulsoup4`) |
-| `.github/workflows/bot.yml` | Розклад для GitHub: запускати бота кожні 5 хвилин |
-| `sent_posts.json` | З'явиться сам після першого запуску: список уже надісланих постів |
+| `bot.py` | The bot itself: finds new posts and sends them to Telegram |
+| `requirements.txt` | Python libraries the bot needs (`requests`, `beautifulsoup4`) |
+| `.github/workflows/bot.yml` | The GitHub schedule: run the bot every 5 minutes |
+| `sent_posts.json` | Created automatically after the first run: the list of posts already sent |
 
-**Звідки беруться пости.** RSS-стрічки на сайті посольства немає. Зате сторінка новин підвантажує
-список публікацій зі службової адреси `https://usa.mfa.gov.ua/api/timeline?type=posts` у форматі JSON.
-Бот бере список звідти, а повний текст і велике фото — зі сторінки самої новини.
+**Where the posts come from.** The embassy website has no RSS feed. Instead, its news page loads the
+list of posts in JSON format from an internal address: `https://usa.mfa.gov.ua/api/timeline?type=posts`.
+The bot takes the list from there, and gets the full text and the large photo from each post's own page.
 
-**RSS замість сайту.** Якщо додати секрет `RSS_URL` (наприклад, посилання з сервісу, який робить
-RSS зі сторінки посольства у Facebook), бот читатиме пости з цієї стрічки замість сайту.
-Підходять звичайні RSS і Atom.
+**RSS instead of the website.** If you add an `RSS_URL` secret (for example, a link from a service that
+turns the embassy's Facebook page into an RSS feed), the bot reads posts from that feed instead of the website.
+Standard RSS and Atom feeds are both supported.
 
-**Що бот робить сам:**
-- під час першого запуску нічого старого не розсилає: позначає наявні пости як надіслані й пише «Бот запущено»;
-- пам'ятає останні 200 надісланих постів у `sent_posts.json`;
-- довгий текст ділить на кілька повідомлень (ліміт Telegram — 4096 символів, підпис до фото — 1024);
-- якщо фото не завантажується, надсилає хоча б текст;
-- якщо сайт або Telegram тимчасово недоступні, нічого не губить: спробує через 5 хвилин;
-- раз на місяць оновлює дату у `sent_posts.json`, щоб GitHub не вимкнув розклад через «неактивність».
+**What the bot handles on its own:**
+- On the first run it doesn't send any old posts. It marks the existing ones as sent and posts "Bot started".
+- It remembers the last 200 sent posts in `sent_posts.json`.
+- Long text is split into several messages (Telegram allows 4096 characters per message and 1024 per photo caption).
+- If a photo can't be loaded, it still sends the text.
+- If the website or Telegram is temporarily down, nothing is lost: it tries again in 5 minutes.
+- Once a month it updates a date in `sent_posts.json`, so GitHub doesn't turn off the schedule for "inactivity".
+
+> Messages the bot sends to Telegram (for example "Bot started" and "Original post") are in Ukrainian.
 
 ---
 
-## Покрокове налаштування
+## Step-by-step setup
 
-### Крок 1. Створіть бота в @BotFather
+### Step 1. Create a bot with @BotFather
 
-1. Відкрийте Telegram і знайдіть **@BotFather** (з синьою галочкою).
-2. Натисніть **Start**, потім надішліть команду `/newbot`.
-3. Введіть назву бота, наприклад `Новини посольства`.
-4. Введіть ім'я користувача бота латиницею, яке закінчується на `bot`, наприклад `my_embassy_news_bot`.
-5. BotFather надішле повідомлення з **токеном** такого вигляду:
-   `1234567890:AAH...довгий-рядок...`
-   Скопіюйте його й збережіть. **Нікому його не показуйте й не вставляйте в код** —
-   хто має токен, той керує ботом.
-6. Відкрийте свого нового бота (за посиланням від BotFather) і натисніть **Start**.
-   Без цього бот не зможе вам писати.
+1. Open Telegram and find **@BotFather** (the one with the blue check mark).
+2. Tap **Start**, then send the command `/newbot`.
+3. Enter a display name for the bot, for example `Embassy News`.
+4. Enter a username for the bot in Latin letters, ending in `bot`, for example `my_embassy_news_bot`.
+5. BotFather replies with a **token** that looks like this:
+   `1234567890:AAH...long-string...`
+   Copy it and keep it somewhere safe. **Never show it to anyone or paste it into the code.**
+   Whoever has the token controls the bot.
+6. Open your new bot (using the link from BotFather) and tap **Start**.
+   The bot can't message you until you do this.
 
-### Крок 2. Дізнайтеся свій chat ID
+### Step 2. Find your chat ID
 
-1. Надішліть своєму боту будь-яке повідомлення, наприклад `привіт`.
-2. Відкрийте в браузері адресу (замість `ТОКЕН` вставте свій токен):
+1. Send your bot any message, for example `hello`.
+2. Open this address in a browser (replace `TOKEN` with your token):
    ```
-   https://api.telegram.org/botТОКЕН/getUpdates
+   https://api.telegram.org/botTOKEN/getUpdates
    ```
-3. Знайдіть на сторінці фрагмент `"chat":{"id":123456789` — число після `"id":` і є ваш **chat ID**.
-   - Якщо бачите `{"ok":true,"result":[]}` — надішліть боту ще одне повідомлення й оновіть сторінку.
-   - Для групи chat ID починається з мінуса (наприклад, `-1001234567890`) — копіюйте разом з мінусом.
+3. Find `"chat":{"id":123456789` on the page. The number after `"id":` is your **chat ID**.
+   - If you see `{"ok":true,"result":[]}`, send the bot another message and refresh the page.
+   - A group's chat ID starts with a minus sign (for example `-1001234567890`). Copy the minus sign too.
 
-Інший спосіб: напишіть боту **@userinfobot** — він відповість вашим ID.
+You can also message **@userinfobot**, which replies with your ID.
 
-### Крок 3. Створіть публічний репозиторій на GitHub
+### Step 3. Create a public GitHub repository
 
-1. Зареєструйтеся або увійдіть на [github.com](https://github.com).
-2. Угорі праворуч натисніть **+** → **New repository**.
-3. **Repository name**: наприклад `embassy-news-bot`.
-4. Оберіть **Public** (для публічних репозиторіїв GitHub Actions безкоштовні без обмежень хвилин).
-5. Галочки «Add a README», «.gitignore», «license» **не ставте** — файли вже є.
-6. Натисніть **Create repository**.
-7. Завантажте файли проєкту. Найпростіше — через браузер:
-   на сторінці нового репозиторію натисніть **uploading an existing file**, перетягніть
-   `bot.py`, `requirements.txt`, `README.md`, `.gitignore`, а потім окремо створіть файл
-   workflow (див. примітку нижче), і натисніть **Commit changes**.
+1. Sign up or log in at [github.com](https://github.com).
+2. In the top-right corner click **+** → **New repository**.
+3. **Repository name**: for example `embassy-news-bot`.
+4. Choose **Public**. GitHub Actions minutes are free and unlimited for public repositories.
+5. **Don't** tick "Add a README", ".gitignore" or "license". The files already exist.
+6. Click **Create repository**.
+7. Upload the project files. The easiest way is through the browser:
+   on the new repository's page click **uploading an existing file**, drag in
+   `bot.py`, `requirements.txt`, `README.md` and `.gitignore`, then click **Commit changes**.
+   Add the workflow file separately (see the note below).
 
-   > Папку `.github` браузер іноді не завантажує, бо вона «прихована». Тоді натисніть
-   > **Add file → Create new file**, у полі назви введіть `.github/workflows/bot.yml`
-   > (скісні риски самі створять папки) і вставте вміст файлу `bot.yml`.
+   > The browser sometimes won't upload the `.github` folder because it is "hidden". If so, click
+   > **Add file → Create new file**, type `.github/workflows/bot.yml` in the name field
+   > (the slashes create the folders automatically) and paste in the contents of `bot.yml`.
 
-   Папку `.venv` **не завантажуйте** — це локальні бібліотеки, вони не потрібні.
+   **Don't** upload the `.venv` folder. It holds local libraries and isn't needed.
 
-   (Або попросіть Claude зробити це за вас через `git` — він спершу запитає дозволу.)
+   (Or ask Claude to do it for you with `git`. It will ask for permission first.)
 
-### Крок 4. Додайте секрети (токен і chat ID)
+### Step 4. Add the secrets (token and chat ID)
 
-Секрети зберігаються в GitHub зашифрованими — їх не видно навіть у публічному репозиторії.
+GitHub stores secrets encrypted. Nobody can see them, even in a public repository.
 
-1. У репозиторії відкрийте **Settings** → ліворуч **Secrets and variables** → **Actions**.
-2. Натисніть **New repository secret** і додайте:
-   - Name: `TELEGRAM_BOT_TOKEN`, Secret: ваш токен від BotFather → **Add secret**.
-3. Ще раз **New repository secret**:
-   - Name: `TELEGRAM_CHAT_ID`, Secret: ваш chat ID → **Add secret**.
-4. *(Необов'язково)* `RSS_URL` — лише якщо хочете брати пости з RSS-стрічки замість сайту.
+1. In the repository, open **Settings** → **Secrets and variables** (left sidebar) → **Actions**.
+2. Click **New repository secret** and add:
+   - Name: `TELEGRAM_BOT_TOKEN`, Secret: your token from BotFather → **Add secret**.
+3. Click **New repository secret** again:
+   - Name: `TELEGRAM_CHAT_ID`, Secret: your chat ID → **Add secret**.
+4. *(Optional)* `RSS_URL`: add this only if you want posts from an RSS feed instead of the website.
 
-Назви мають бути саме такими, великими літерами.
+The names must be exactly these, in capital letters.
 
-### Крок 5. Увімкніть Actions і запустіть бота вперше
+### Step 5. Enable Actions and run the bot for the first time
 
-1. Відкрийте вкладку **Actions** у репозиторії.
-2. Якщо GitHub показує кнопку на кшталт **I understand my workflows, go ahead and enable them** — натисніть її.
-3. Ліворуч оберіть **Embassy news bot**.
-4. Праворуч натисніть **Run workflow** → зелену кнопку **Run workflow**.
-5. Через 10–30 секунд оновіть сторінку. З'явиться запуск: жовтий кружечок — виконується,
-   зелена галочка — успішно, червоний хрестик — помилка (натисніть на запуск, щоб побачити деталі).
-6. У Telegram має прийти повідомлення **«✅ Бот запущено!»**, а в репозиторії — з'явитися файл `sent_posts.json`.
+1. Open the **Actions** tab in the repository.
+2. If GitHub shows a button like **I understand my workflows, go ahead and enable them**, click it.
+3. Select **Embassy news bot** on the left.
+4. On the right, click **Run workflow** → then the green **Run workflow** button.
+5. After 10–30 seconds, refresh the page and a run appears. A yellow circle means it's running,
+   a green check mark means it succeeded, and a red cross means it failed (click the run to see details).
+6. You should get a **"✅ Бот запущено!"** ("Bot started!") message on Telegram, and a
+   `sent_posts.json` file should appear in the repository.
 
-Готово! Далі бот сам перевірятиме сайт кожні 5 хвилин і надсилатиме лише нові публікації.
+Done! From now on the bot checks the website every 5 minutes and sends only new posts.
 
-**Дозвіл на запис.** Якщо крок «Save sent_posts.json» падає з помилкою `Permission denied` / `403`:
-**Settings → Actions → General → Workflow permissions** → оберіть **Read and write permissions** → **Save**.
+**Write permission.** If the "Save sent_posts.json" step fails with `Permission denied` / `403`:
+go to **Settings → Actions → General → Workflow permissions**, select **Read and write permissions** and click **Save**.
 
 ---
 
-## Якщо щось не так
+## Troubleshooting
 
-| Проблема | Що робити |
+| Problem | What to do |
 |---|---|
-| `не задано TELEGRAM_BOT_TOKEN або TELEGRAM_CHAT_ID` | Перевірте назви секретів (крок 4) |
-| `Схоже, неправильний TELEGRAM_BOT_TOKEN` | Скопіюйте токен від BotFather ще раз, повністю |
-| `chat not found` / `Перевірте TELEGRAM_CHAT_ID` | Перевірте chat ID і чи натиснули ви **Start** у чаті з ботом |
-| Жовте попередження «джерело тимчасово недоступне» | Сайт не відповів — бот спробує через 5 хвилин. Якщо так постійно, сайт, імовірно, блокує сервери GitHub: підключіть RSS через `RSS_URL` |
-| Запуски не кожні 5 хвилин, а рідше | Це нормально: GitHub під навантаженням відкладає розклад на 5–20 хвилин |
-| Розклад зупинився | GitHub вимикає розклад, якщо в репозиторії 60 днів не було змін. Бот сам робить коміт раз на місяць, але якщо прийде лист від GitHub — відкрийте **Actions** і натисніть **Enable workflow** |
+| `не задано TELEGRAM_BOT_TOKEN або TELEGRAM_CHAT_ID` (token or chat ID not set) | Check the secret names (step 4) |
+| `Схоже, неправильний TELEGRAM_BOT_TOKEN` (wrong token) | Copy the token from BotFather again, in full |
+| `chat not found` / `Перевірте TELEGRAM_CHAT_ID` (check chat ID) | Check the chat ID, and make sure you tapped **Start** in the chat with the bot |
+| Yellow warning "джерело тимчасово недоступне" (source temporarily unavailable) | The website didn't respond, and the bot will retry in 5 minutes. If this keeps happening, the website is probably blocking GitHub's servers. Switch to RSS with `RSS_URL` |
+| Runs happen less often than every 5 minutes | This is normal. GitHub delays scheduled runs by 5–20 minutes when it's busy |
+| The schedule stopped | GitHub turns off schedules in repositories with no changes for 60 days. The bot commits once a month to prevent this, but if GitHub emails you, open **Actions** and click **Enable workflow** |
 
-**Як почати «з чистого аркуша»:** видаліть файл `sent_posts.json` у репозиторії — наступний запуск
-знову буде «першим».
+**To start from scratch:** delete `sent_posts.json` from the repository. The next run counts as the
+"first" run again.
 
-## Локальна перевірка (для тих, хто хоче)
+## Running locally (optional)
 
-Потрібен Python 3.10 або новіший.
+You need Python 3.10 or newer.
 
 ```bash
 python -m venv .venv
-.venv\Scripts\activate          # Windows (на macOS/Linux: source .venv/bin/activate)
+.venv\Scripts\activate          # Windows (macOS/Linux: source .venv/bin/activate)
 pip install -r requirements.txt
-python bot.py --dry-run         # показує знайдені пости, нічого не надсилає
+python bot.py --dry-run         # shows the posts it finds, sends nothing
 ```
 
-Для перевірки RSS-режиму (PowerShell):
+To test RSS mode (PowerShell):
 
 ```powershell
-$env:RSS_URL = "https://посилання-на-стрічку"; python bot.py --dry-run
+$env:RSS_URL = "https://link-to-the-feed"; python bot.py --dry-run
 ```

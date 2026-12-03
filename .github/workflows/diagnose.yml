@@ -1,0 +1,60 @@
+name: Diagnose site access (temporary)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install -q requests curl_cffi
+      - name: Try different request types
+        shell: python
+        run: |
+          import time, requests
+          from curl_cffi import requests as cffi
+
+          URLS = {
+              "api":     "https://usa.mfa.gov.ua/api/timeline?type=posts&page=1",
+              "news":    "https://usa.mfa.gov.ua/timeline?type=posts",
+              "article": "https://usa.mfa.gov.ua/news/andrii-sybiha-held-meeting-us-secretary-state-marco-rubio",
+              "mfa-api": "https://mfa.gov.ua/api/timeline?type=posts&page=1",
+          }
+          CHROME = {
+              "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+              "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+              "Accept-Language": "uk-UA,uk;q=0.9,en-US;q=0.8,en;q=0.7",
+              "Sec-Ch-Ua": '"Chromium";v="131", "Not_A Brand";v="24", "Google Chrome";v="131"',
+              "Sec-Ch-Ua-Mobile": "?0",
+              "Sec-Ch-Ua-Platform": '"Windows"',
+              "Sec-Fetch-Dest": "document",
+              "Sec-Fetch-Mode": "navigate",
+              "Sec-Fetch-Site": "none",
+              "Sec-Fetch-User": "?1",
+              "Upgrade-Insecure-Requests": "1",
+          }
+
+          def describe(r):
+              body = r.text[:3000]
+              kind = ("CF-BLOCK" if "you have been blocked" in body.lower() or "Attention Required" in body
+                      else "CF-CHALLENGE" if "Just a moment" in body or "challenge-platform" in body
+                      else "JSON" if body.lstrip().startswith("{")
+                      else "HTML")
+              return f"{r.status_code} {kind} len={len(r.content)} cf-ray={r.headers.get('cf-ray')} cf-mitigated={r.headers.get('cf-mitigated')}"
+
+          def attempt(label, fn):
+              for name, url in URLS.items():
+                  try:
+                      print(f"{label:28} {name:8} -> {describe(fn(url))}", flush=True)
+                  except Exception as e:
+                      print(f"{label:28} {name:8} -> ERROR {type(e).__name__}: {e}"[:200], flush=True)
+                  time.sleep(2)
+
+          attempt("requests (as bot.py)", lambda u: requests.get(u, headers={"User-Agent": CHROME["User-Agent"], "Accept-Language": "uk-UA,uk;q=0.9"}, timeout=30))
+          attempt("requests full chrome hdrs", lambda u: requests.get(u, headers=CHROME, timeout=30))
+          for imp in ("chrome", "safari", "firefox"):
+              attempt(f"curl_cffi impersonate={imp}", lambda u, imp=imp: cffi.get(u, impersonate=imp, timeout=30))
